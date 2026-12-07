@@ -6,7 +6,7 @@
 
 ## dev 分支：從 Neko 最新提交建置
 
-在 Linux 或已啟用 Docker 整合的 WSL 中，執行 `bash scripts/build-neko-dev.sh`。腳本每次都從 Neko 上游 `master` 擷取當時最新的提交，依上游 `build` 腳本編譯 base 與 Chromium 映像，再建置本專案的 Neko 映像。畫面會印出實際使用的完整 commit SHA。需要 Git、Bash、Docker 與可連線的映像登錄服務。
+在 Linux 的本資料夾中執行 `./scripts/build-neko-dev.sh`；已啟用 Docker 整合的 WSL 也可使用。腳本每次都從 Neko 上游 `master` 擷取當時最新的提交，依上游 `build` 腳本編譯 base 與 Chromium 映像，再建置本專案的 Neko 映像。畫面會印出實際使用的完整 commit SHA。需要 Git、Bash、Docker 與可連線的映像登錄服務。
 
 建置完成後，可用 `docker compose up -d` 啟動。此分支的 Dockerfile 要求明確指定 `NEKO_BASE_IMAGE`，因此請先執行腳本；直接使用 `docker compose build` 或在 `up` 後加 `--build` 都不會自動抓取最新提交。這個開發流程不更動 Playwright MCP 的固定版本，也不會自動部署容器。上游最新提交可能改動建置檔案或 Chromium 設定，應驗證 CDP、MCP 與 WebRTC 後再用於長期部署。
 
@@ -58,7 +58,7 @@ mcr.microsoft.com/playwright/mcp:v0.0.86@sha256:2dfc17e08e8db54678ec965ce9ffb410
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/init.ps1
 docker compose config --quiet
-bash scripts/build-neko-dev.sh
+./scripts/build-neko-dev.sh
 docker compose up -d
 docker compose ps
 ```
@@ -192,7 +192,7 @@ docker compose logs --tail 80 playwright-mcp
 修改時區後，重建 Neko 與共用其網路的 MCP 容器：
 
 ```powershell
-bash scripts/build-neko-dev.sh
+./scripts/build-neko-dev.sh
 docker compose up -d --force-recreate neko playwright-mcp
 docker compose exec neko sh -c 'echo "$TZ"; date "+%Y-%m-%d %H:%M:%S %Z %z"; test -f /usr/share/zoneinfo/Asia/Taipei'
 docker compose exec playwright-mcp node -e "console.log(process.env.TZ, new Date().toString())"
