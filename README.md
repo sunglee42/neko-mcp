@@ -2,13 +2,13 @@
 
 獨立部署版本：Neko 提供 Chromium 桌面，Playwright MCP 透過 CDP 控制同一個瀏覽器。此資料夾可單獨複製使用。
 
-**部署版本：Chromium 155（完整版本 `155.0.8059.79`）、Playwright MCP `0.0.86`。**
+**dev 分支：建置時抓取 Neko `master` 最新提交；Playwright MCP 固定為 `0.0.86`。**
 
 ## dev 分支：從 Neko 最新提交建置
 
 在 Linux 或已啟用 Docker 整合的 WSL 中，執行 `bash scripts/build-neko-dev.sh`。腳本每次都從 Neko 上游 `master` 擷取當時最新的提交，依上游 `build` 腳本編譯 base 與 Chromium 映像，再建置本專案的 Neko 映像。畫面會印出實際使用的完整 commit SHA。需要 Git、Bash、Docker 與可連線的映像登錄服務。
 
-建置完成後，可用 `docker compose up -d` 啟動；不要在此流程後加 `--build`，否則一般 Compose 建置會重新使用下方固定的正式版基底。這個開發流程不更動 Playwright MCP 的固定版本，也不會自動部署容器。上游最新提交可能改動建置檔案或 Chromium 設定，應驗證 CDP、MCP 與 WebRTC 後再用於長期部署。
+建置完成後，可用 `docker compose up -d` 啟動。此分支的 Dockerfile 要求明確指定 `NEKO_BASE_IMAGE`，因此請先執行腳本；直接使用 `docker compose build` 或在 `up` 後加 `--build` 都不會自動抓取最新提交。這個開發流程不更動 Playwright MCP 的固定版本，也不會自動部署容器。上游最新提交可能改動建置檔案或 Chromium 設定，應驗證 CDP、MCP 與 WebRTC 後再用於長期部署。
 
 ### 測試 Cloudflare TURN
 
@@ -30,18 +30,12 @@ docker compose -f compose.yaml -f compose.cloudflare-turn.yaml up -d
 
 ## 映像版本與相容性
 
-Neko 與 Playwright MCP 均以 SHA-256 digest 固定映像內容；MCP 對應官方 `v0.0.86` 標籤。
+Neko 由建置腳本抓取上游最新提交並編譯；MCP 以官方 `v0.0.86` 標籤及 SHA-256 digest 固定。
 
 | 元件 | 版本 | 指定位置 |
 |---|---|---|
-| Neko Chromium 映像 | 內含 Chromium `155.0.8059.79`；Neko 本身以映像 digest 識別 | `docker/neko/Dockerfile` 的 `FROM` |
+| Neko Chromium 映像 | 每次執行腳本時抓取的上游 `master` 提交 | `scripts/build-neko-dev.sh` 的輸出 |
 | Playwright MCP | `0.0.86` | `compose.yaml` 的 `image` |
-
-Neko Chromium 基底映像：
-
-```text
-ghcr.io/m1k1o/neko/chromium@sha256:270face8b8111e639744fb7bcdbbf0deed227900bb89d58b2f8adfc12af8c41e
-```
 
 Playwright MCP 映像：
 
@@ -49,7 +43,7 @@ Playwright MCP 映像：
 mcr.microsoft.com/playwright/mcp:v0.0.86@sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668
 ```
 
-升級任一元件時，應更新對應 digest、重新建置，並重新驗證 MCP 連線、分頁附加、導航、輸入、點擊與頁面快照的相容性。
+每次重新建置 Neko 或升級 MCP 時，應驗證 MCP 連線、分頁附加、導航、輸入、點擊與頁面快照的相容性。
 
 ## 需求
 
@@ -64,7 +58,8 @@ mcr.microsoft.com/playwright/mcp:v0.0.86@sha256:2dfc17e08e8db54678ec965ce9ffb410
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/init.ps1
 docker compose config --quiet
-docker compose up -d --build
+bash scripts/build-neko-dev.sh
+docker compose up -d
 docker compose ps
 ```
 
@@ -101,7 +96,7 @@ Viewer     → Neko :8080       → WebRTC     → 同一個 Chromium
 
 ## 資料與維護
 
-Chromium profile 儲存在 named volume，包含 Cookie、登入與網站儲存資料。固定 hostname 避免容器重建後 profile 鎖定資訊指向舊 hostname。Neko 映像以 digest 固定；MCP 映像以官方 `v0.0.86` 標籤及對應 digest 固定。
+Chromium profile 儲存在 named volume，包含 Cookie、登入與網站儲存資料。固定 hostname 避免容器重建後 profile 鎖定資訊指向舊 hostname。Neko 映像由腳本從上游提交編譯；MCP 映像以官方 `v0.0.86` 標籤及對應 digest 固定。
 
 ```powershell
 # 檢查狀態與日誌
@@ -197,7 +192,8 @@ docker compose logs --tail 80 playwright-mcp
 修改時區後，重建 Neko 與共用其網路的 MCP 容器：
 
 ```powershell
-docker compose up -d --build --force-recreate neko playwright-mcp
+bash scripts/build-neko-dev.sh
+docker compose up -d --force-recreate neko playwright-mcp
 docker compose exec neko sh -c 'echo "$TZ"; date "+%Y-%m-%d %H:%M:%S %Z %z"; test -f /usr/share/zoneinfo/Asia/Taipei'
 docker compose exec playwright-mcp node -e "console.log(process.env.TZ, new Date().toString())"
 ```
