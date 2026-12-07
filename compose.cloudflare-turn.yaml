@@ -1,0 +1,11 @@
+services:
+  neko:
+    environment:
+      NEKO_WEBRTC_ICESERVERS_FRONTEND: |
+        [{
+          "cloudflare": {
+            "key_id": "${CLOUDFLARE_TURN_KEY_ID:?Set CLOUDFLARE_TURN_KEY_ID in .env}",
+            "api_token": "${CLOUDFLARE_TURN_API_TOKEN:?Set CLOUDFLARE_TURN_API_TOKEN in .env}"
+          },
+          "ttl": 86400
+        }]

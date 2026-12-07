@@ -1,4 +1,5 @@
-FROM ghcr.io/m1k1o/neko/chromium@sha256:270face8b8111e639744fb7bcdbbf0deed227900bb89d58b2f8adfc12af8c41e
+ARG NEKO_BASE_IMAGE=ghcr.io/m1k1o/neko/chromium@sha256:270face8b8111e639744fb7bcdbbf0deed227900bb89d58b2f8adfc12af8c41e
+FROM ${NEKO_BASE_IMAGE}
 # Chromium uses the container timezone. Install zone data only if absent.
 RUN if [ ! -f /usr/share/zoneinfo/Asia/Taipei ]; then \
       apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata \

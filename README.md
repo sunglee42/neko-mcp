@@ -4,6 +4,30 @@
 
 **部署版本：Chromium 155（完整版本 `155.0.8059.79`）、Playwright MCP `0.0.86`。**
 
+## dev 分支：從 Neko 最新提交建置
+
+在 Linux 或已啟用 Docker 整合的 WSL 中，執行 `bash scripts/build-neko-dev.sh`。腳本每次都從 Neko 上游 `master` 擷取當時最新的提交，依上游 `build` 腳本編譯 base 與 Chromium 映像，再建置本專案的 Neko 映像。畫面會印出實際使用的完整 commit SHA。需要 Git、Bash、Docker 與可連線的映像登錄服務。
+
+建置完成後，可用 `docker compose up -d` 啟動；不要在此流程後加 `--build`，否則一般 Compose 建置會重新使用下方固定的正式版基底。這個開發流程不更動 Playwright MCP 的固定版本，也不會自動部署容器。上游最新提交可能改動建置檔案或 Chromium 設定，應驗證 CDP、MCP 與 WebRTC 後再用於長期部署。
+
+### 測試 Cloudflare TURN
+
+此功能由 Neko 上游 `30fa75152ca6d95cfa99af678c17150ec5dc948f` 加入，尚未包含在上述正式版映像。先用開發版腳本建置，再到 Cloudflare 建立 TURN key，將其 ID 與 API token 加到此資料夾的 `.env`：
+
+```dotenv
+CLOUDFLARE_TURN_KEY_ID=your-turn-key-id
+CLOUDFLARE_TURN_API_TOKEN=your-turn-key-api-token
+```
+
+使用選用的 Compose 覆蓋檔啟動：
+
+```sh
+docker compose -f compose.yaml -f compose.cloudflare-turn.yaml config --quiet
+docker compose -f compose.yaml -f compose.cloudflare-turn.yaml up -d
+```
+
+覆蓋檔只設定前端 ICE servers；Neko 每次建立連線時向 Cloudflare 取得短期 STUN/TURN 憑證，預設有效一天。請從實際客戶端檢查 WebRTC 是否成功連線，並在需要時查看 Neko 日誌中的 TURN API 警告。`.env` 已被 Git 忽略；不要公開 `docker compose config` 的完整輸出，因為其中會包含展開後的 API token。一般啟動不會啟用 Cloudflare TURN。
+
 ## 映像版本與相容性
 
 Neko 與 Playwright MCP 均以 SHA-256 digest 固定映像內容；MCP 對應官方 `v0.0.86` 標籤。
